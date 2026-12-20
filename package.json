@@ -90,13 +90,12 @@
   },
   "private": true,
   "scripts": {
-    "build": "unzip -o connective-cloud-github.zip -x .env -d . && vite build",
+    "build": "vite build",
     "build:dev": "vite build --mode development",
     "dev": "vite dev",
     "format": "prettier --write .",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start": "node .output/server/index.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
