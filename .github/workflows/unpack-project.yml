@@ -1,0 +1,72 @@
+name: Restore Connective Cloud source files
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/unpack-project.yml
+
+permissions:
+  contents: write
+
+jobs:
+  restore-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Extract project ZIP safely
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("connective-cloud-github.zip")
+          if not archive.exists():
+              raise SystemExit("Expected connective-cloud-github.zip at repository root.")
+
+          root = Path.cwd().resolve()
+          with ZipFile(archive) as z:
+              for info in z.infolist():
+                  raw = info.filename.replace("\\", "/")
+                  path = Path(raw)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {raw}")
+                  if path.name == ".env":
+                      continue
+                  if any(part in {"node_modules", ".git"} for part in path.parts):
+                      continue
+                  target = (root / path).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit(f"Path escapes repository: {raw}")
+                  if info.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(info) as source, target.open("wb") as dest:
+                          shutil.copyfileobj(source, dest)
+
+          # Remove the uploaded archive and any exposed local env file from the current tree.
+          archive.unlink()
+          Path(".env").unlink(missing_ok=True)
+          PY
+
+      - name: Commit restored source tree
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Restore Connective Cloud project source files"
+          git push origin main
