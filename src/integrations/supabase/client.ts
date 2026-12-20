@@ -3,7 +3,22 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Supabase expects the project root URL. If a REST API URL ending in /rest/v1
+// was copied from the dashboard, remove that suffix before creating the client.
+function normalizeSupabaseProjectUrl(value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '');
+  const normalized = trimmed.replace(/\/rest\/v1$/i, '');
+  const parsed = new URL(normalized);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('VITE_SUPABASE_URL must use HTTP or HTTPS.');
+  }
+  if (parsed.pathname !== '/') {
+    throw new Error('VITE_SUPABASE_URL must be the project root URL, without an API path.');
+  }
+  return parsed.origin;
+}
+
+const SUPABASE_URL = normalizeSupabaseProjectUrl(import.meta.env.VITE_SUPABASE_URL);
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 
