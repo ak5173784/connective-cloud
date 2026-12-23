@@ -10,3 +10,4 @@
 - [x] Add profile, privacy, appearance, and notification settings.
 - [ ] Add security and data-export settings.
 - [ ] Verify core flows, responsive layouts, production build, and documentation.
+- [ ] Fix Render deployment configuration and validate the external Node production build.
