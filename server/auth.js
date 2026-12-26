@@ -16,7 +16,7 @@ export const me = u => ({ id: u.id, name: u.name, username: u.username, email: u
 export function startSession(ctx, userId, remember) {
   const t = token(32), age = remember ? 30 * 864e5 : 864e5;
   run('INSERT INTO sessions VALUES(?,?,?,?,?)', sha(t), userId, String(ctx.req.headers['user-agent'] || '').slice(0, 200), now(), now() + age);
-  ctx.res.setHeader('set-cookie', `cc=${t}; HttpOnly; SameSite=Lax; Path=/${PROD ? '; Secure' : ''}${remember ? `; Max-Age=${age / 1000}` : ''}`);
+  ctx.res.setHeader('set-cookie', `cc=${t}; HttpOnly; SameSite=Lax; Path=/${PROD || ctx.req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}${remember ? `; Max-Age=${age / 1000}` : ''}`);
 }
 const dropSockets = uid => { for (const ws of sockets.get(uid) || []) ws.close(); };
 
