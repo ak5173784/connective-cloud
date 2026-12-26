@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: connective-cloud
+    runtime: node
+    plan: starter            # a persistent disk needs a paid instance
+    buildCommand: "true"
+    startCommand: npm start
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: DATA_DIR, value: /var/data }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: APP_URL, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: EMAIL_FROM, sync: false }
+      - { key: TWILIO_ACCOUNT_SID, sync: false }
+      - { key: TWILIO_AUTH_TOKEN, sync: false }
+      - { key: TWILIO_FROM, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: TURN_URL, sync: false }
+      - { key: TURN_USERNAME, sync: false }
+      - { key: TURN_PASSWORD, sync: false }
