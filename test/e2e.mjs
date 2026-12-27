@@ -10,7 +10,7 @@ const { chromium, devices } = require('playwright');
 
 const dir = mkdtempSync(join(tmpdir(), 'cc-')), port = 3217, base = `http://localhost:${port}`;
 let log = '';
-const server = spawn('node', ['server/index.js'], { env: { ...process.env, PORT: port, DATA_DIR: dir, ANTHROPIC_API_KEY: '' } });
+const server = spawn('node', ['server/index.js'], { env: { ...process.env, PORT: port, DATA_DIR: dir, ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '' } });
 server.stdout.on('data', d => log += d); server.stderr.on('data', d => log += d);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const code = async to => { for (let i = 0; i < 50; i++) { const m = [...log.matchAll(/\[dev (?:email|sms)\] to (\S+): .*?code: (\d{6})/g)].filter(x => x[1] === to).pop(); if (m) return m[2]; await sleep(100); } throw new Error('no code for ' + to); };

@@ -179,7 +179,7 @@ async function calls() {
     btn('Call back', () => startCall(c.conv_id, S.convs.find(x => x.id === c.conv_id)?.name || 'Call', !!c.video)))) : empty('No calls yet. Start one from a chat.'));
 }
 async function ai() {
-  if (!S.config.integrations.ai) return page('Cloud AI', h('div.banner.warn', null, 'The assistant is not set up yet.'), h('p', null, 'The server owner needs to set ANTHROPIC_API_KEY (and optionally AI_MODEL) and restart. The key stays on the server.'));
+  if (!S.config.integrations.ai) return page('Cloud AI', h('div.banner.warn', null, 'The assistant is not set up yet.'), h('p', null, 'The server owner needs to set OPENAI_API_KEY or ANTHROPIC_API_KEY (and optionally AI_MODEL) and restart. The key stays on the server.'));
   const chats = await api('ai'); const id = chats.some(c => c.id === S.aiChat) ? S.aiChat : null;
   const msgs = id ? await api('ai/' + id) : [];
   const input = h('textarea', { name: 'body', rows: 3, required: true, placeholder: 'Ask anything: draft, translate, summarize, study, code…' });

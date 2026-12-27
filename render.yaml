@@ -22,6 +22,7 @@ services:
       - { key: TWILIO_FROM, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: OPENAI_API_KEY, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
       - { key: TURN_URL, sync: false }
       - { key: TURN_USERNAME, sync: false }

@@ -34,7 +34,7 @@ export const integrations = () => ({
   email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
   sms: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM),
   google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.APP_URL),
-  ai: !!process.env.ANTHROPIC_API_KEY,
+  ai: !!(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY),
   turn: !!process.env.TURN_URL,
 });
 // Without a provider, development prints codes to the server terminal; production refuses.

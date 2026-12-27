@@ -25,7 +25,7 @@ Without a disk, all data is lost on every restart. Run one instance only.
 | Email verification, password reset | RESEND_API_KEY, EMAIL_FROM | codes print in the terminal (development only) |
 | Phone verification and sign-in | TWILIO_* | same |
 | Google sign-in | GOOGLE_*, APP_URL | button explains the setup |
-| AI assistant | ANTHROPIC_API_KEY | AI screen shows setup notice |
+| AI assistant | OPENAI_API_KEY or ANTHROPIC_API_KEY | AI screen shows setup notice |
 | Calls on strict networks | TURN_* | some calls will not connect |
 
 SMS to some countries, including India, has extra sender-registration rules. Check with your provider.

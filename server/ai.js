@@ -2,16 +2,30 @@ import { get, all, run } from './db.js';
 import { now, fail, str, limit, push, access, integrations } from './core.js';
 import { announce } from './chat.js';
 
-async function complete(user, messages, extra = '') {
-  if (!integrations().ai) fail(503, 'The AI assistant is not set up. Add ANTHROPIC_API_KEY to the server environment.');
+// Uses OpenAI when OPENAI_API_KEY is set, otherwise Anthropic.
+export async function complete(user, messages, extra = '') {
+  if (!integrations().ai) fail(503, 'The AI assistant is not set up. Add OPENAI_API_KEY or ANTHROPIC_API_KEY to the server environment.');
   limit('ai:' + user.id, 30, 3600e3);
   const memory = user.ai_memory ? `\nThe user chose to share this about themselves:\n${user.ai_memory}` : '';
-  const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(90000),
-    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: process.env.AI_MODEL || 'claude-sonnet-5-6', max_tokens: 1500,
-      system: `You are Cloud AI, the assistant inside Connective Cloud.${memory}${extra}`, messages }) });
-  if (!res.ok) { console.error('AI provider error', res.status); fail(502, 'The AI service did not respond. Try again.'); }
-  return (await res.json()).content.filter(c => c.type === 'text').map(c => c.text).join('');
+  const system = `You are Cloud AI, the assistant inside Connective Cloud.${memory}${extra}`;
+  const openai = process.env.OPENAI_API_KEY?.trim();
+  const post = (url, headers, body) => fetch(url, { method: 'POST', signal: AbortSignal.timeout(90000),
+    headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = openai
+    ? await post('https://api.openai.com/v1/chat/completions', { authorization: `Bearer ${openai}` },
+        { model: process.env.AI_MODEL || 'gpt-6-luna', max_completion_tokens: 4000, messages: [{ role: 'developer', content: system }, ...messages] })
+    : await post('https://api.anthropic.com/v1/messages', { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        { model: process.env.AI_MODEL || 'claude-sonnet-5-6', max_tokens: 1500, system, messages });
+  if (!res.ok) {
+    const info = (await res.json().catch(() => ({}))).error;
+    console.error('AI provider error', res.status, info?.type, info?.code); // never log the key or the messages
+    fail(502, res.status === 401 ? 'The AI key was rejected. Check it in the server settings.'
+      : res.status === 429 ? 'The AI account is out of credit or over its rate limit.'
+      : res.status === 404 ? 'The AI model was not found. Check AI_MODEL.' : 'The AI service did not respond. Try again.');
+  }
+  const data = await res.json();
+  const text = openai ? data.choices?.[0]?.message?.content : data.content.filter(c => c.type === 'text').map(c => c.text).join('');
+  return text || fail(502, 'The AI returned an empty reply. Try again.');
 }
 // Server channels: only the asking message is sent, never channel history or personal memory.
 export async function askAI(user, conv, body) {
