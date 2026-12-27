@@ -50,7 +50,7 @@ async function deliver(channel, to, text) {
     : await fetch(`https://api.twilio.com/2010-04-01/Accounts/${e.TWILIO_ACCOUNT_SID}/Messages.json`, { method: 'POST',
         headers: { authorization: 'Basic ' + Buffer.from(`${e.TWILIO_ACCOUNT_SID}:${e.TWILIO_AUTH_TOKEN}`).toString('base64') },
         body: new URLSearchParams({ To: to, From: e.TWILIO_FROM, Body: text }) });
-  if (!res.ok) { console.error(channel, 'provider error', res.status); fail(502, 'Could not send the code. Try again.'); }
+  if (!res.ok) { console.error(channel, 'provider error', res.status, (await res.text()).slice(0, 300)); fail(502, 'Could not send the code. Try again.'); }
 }
 export async function sendCode(key, channel, to) {
   limit('send:' + to, 5, 3600e3);
