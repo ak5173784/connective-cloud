@@ -30,8 +30,15 @@ export function limit(key, max, windowMs) {
 }
 setInterval(() => { for (const [k, h] of hits) if (h.reset < now()) hits.delete(k); }, 60000).unref();
 
+// Brevo needs no domain, only one verified sender address. Accepts "Name <a@b.c>" or "a@b.c".
+function brevoSender() {
+  const from = (process.env.BREVO_SENDER || process.env.EMAIL_FROM || '').trim();
+  const m = from.match(/^(.*?)\s*<([^>]+)>$/);
+  const email = m ? m[2].trim() : from;
+  return email ? { name: m?.[1] || 'Connective Cloud', email } : null;
+}
 export const integrations = () => ({
-  email: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+  email: !!(process.env.BREVO_API_KEY ? brevoSender() : process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
   sms: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM),
   google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.APP_URL),
   ai: !!(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY),
@@ -44,7 +51,10 @@ async function deliver(channel, to, text) {
     console.log(`[dev ${channel}] to ${to}: ${text}`); return;
   }
   const e = process.env;
-  const res = channel === 'email'
+  const res = channel === 'email' && e.BREVO_API_KEY
+    ? await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': e.BREVO_API_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ sender: brevoSender(), to: [{ email: to }], subject: 'Your Connective Cloud code', textContent: text }) })
+    : channel === 'email'
     ? await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${e.RESEND_API_KEY}`, 'content-type': 'application/json' },
         body: JSON.stringify({ from: e.EMAIL_FROM, to, subject: 'Your Connective Cloud code', text }) })
     : await fetch(`https://api.twilio.com/2010-04-01/Accounts/${e.TWILIO_ACCOUNT_SID}/Messages.json`, { method: 'POST',

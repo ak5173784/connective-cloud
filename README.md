@@ -22,7 +22,7 @@ Without a disk, all data is lost on every restart. Run one instance only.
 ## Integrations (`.env.example`)
 | Feature | Variables | Without it |
 |---|---|---|
-| Email verification, password reset | RESEND_API_KEY, EMAIL_FROM | codes print in the terminal (development only) |
+| Email verification, password reset | BREVO_API_KEY, BREVO_SENDER (a verified sender, no domain needed) or RESEND_API_KEY, EMAIL_FROM | codes print in the terminal (development only) |
 | Phone verification and sign-in | TWILIO_* | same |
 | Google sign-in | GOOGLE_*, APP_URL | button explains the setup |
 | AI assistant | OPENAI_API_KEY or ANTHROPIC_API_KEY | AI screen shows setup notice |
