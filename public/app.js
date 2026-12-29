@@ -90,15 +90,26 @@ export async function go(view, id = null) {
   if (view === 'server') S.server = id;
   await paint();
 }
-const NAV = [['home', '🏠', 'Home'], ['chats', '💬', 'Chats'], ['calls', '📞', 'Calls'], ['contacts', '👥', 'Contacts'], ['servers', '🌐', 'Servers'], ['ai', '✨', 'AI'], ['notifications', '🔔', 'Alerts'], ['settings', '⚙️', 'Settings']];
+const PATHS = {
+  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10', chats: 'M4 5h16v11H9l-5 4z', calls: 'M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+  contacts: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6', servers: 'M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01',
+  ai: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', notifications: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  settings: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1' };
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'ico'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', PATHS[name]); svg.append(path); return svg;
+}
+const NAV = [['home', 'Home'], ['chats', 'Chats'], ['calls', 'Calls'], ['contacts', 'Contacts'], ['servers', 'Servers'], ['ai', 'AI'], ['notifications', 'Alerts'], ['settings', 'Settings']];
 let painting = 0;
 async function paint() {
   const run = ++painting;
   const unread = S.convs.reduce((n, c) => n + c.unread, 0), alerts = S.notes.filter(n => !n.seen).length;
   const nav = h('nav', null,
-    h('button.me', { onclick: () => go('settings'), title: 'Your profile' }, avatar(S.me.name, S.me.avatar, true)),
-    NAV.map(([v, icon, label]) => h('button', { class: S.view === v || (v === 'servers' && S.view === 'server') ? 'active' : '', onclick: () => go(v) }, h('span', null, icon), h('small', null, label),
-      v === 'chats' && unread > 0 && h('em.badge', null, unread), v === 'notifications' && alerts > 0 && h('em.badge', null, alerts))));
+    h('img.brand', { src: '/logo.svg', alt: '' }),
+    NAV.map(([v, label]) => h('button', { 'data-view': v, title: label, class: S.view === v || (v === 'servers' && S.view === 'server') ? 'active' : '', onclick: () => go(v) }, icon(v), h('small', null, label),
+      v === 'chats' && unread > 0 && h('em.badge', null, unread), v === 'notifications' && alerts > 0 && h('em.badge', null, alerts))),
+    h('button.me', { onclick: () => go('profile'), title: 'My profile', class: S.view === 'profile' ? 'active' : '' }, avatar(S.me.name, S.me.avatar, true)));
   const main = h('main', { class: 'view-' + S.view + (S.open ? ' has-open' : '') }, h('p.loading', null, 'Loading…'));
   const old = app.querySelector('main');
   if (old && S.view === old.dataset.view) app.querySelector('nav').replaceWith(nav); else app.replaceChildren(h('div.shell', null, nav, main));
@@ -106,7 +117,7 @@ async function paint() {
   try {
     if (S.view === 'chats') content = [chatList(), S.open ? await chatPane(S.open) : h('section.pane.blank', null, empty('Select a chat to start messaging'))];
     else if (S.view === 'server') content = await serverView(S.server);
-    else content = await ({ home, calls, contacts, servers: serversHome, ai, notifications, settings }[S.view])();
+    else content = await ({ home, calls, contacts, servers: serversHome, ai, notifications, settings, profile }[S.view])();
   } catch (e) { content = empty(e.message); }
   if (run !== painting) return;
   const target = app.querySelector('main');
@@ -115,7 +126,7 @@ async function paint() {
 }
 export const page = (title, ...content) => h('section.page', null, h('h1', null, title), ...content);
 
-function home() {
+async function home() {
   const found = h('div');
   const search = form(async v => {
     const r = await api('search?q=' + encodeURIComponent(v.q));
@@ -132,13 +143,30 @@ function home() {
     h('select', { name: 'type' }, ['all', 'people', 'messages', 'files', 'servers', 'channels'].map(t => h('option', null, t))), h('button.primary', null, 'Search')));
   let hist = []; try { hist = JSON.parse(localStorage.getItem('cc-search') || '[]'); } catch {}
   const online = [...new Map(S.convs.flatMap(c => c.members).filter(m => m.online && m.id !== S.me.id).map(m => [m.id, m])).values()];
-  return page(`Hello, ${S.me.name.split(' ')[0]}`, h('p.muted', null, S.me.status || 'One Cloud. Every Connection.'),
-    search, h('datalist', { id: 'history' }, hist.map(q => h('option', { value: q }))), found,
-    h('div.row.wrap', null, btn('New group', newGroup), btn('Find people', () => go('contacts')), btn('Create a server', () => go('servers')), btn('Ask Cloud AI', () => go('ai')),
-      btn('⭐ Starred messages', act(async () => { const list = await api('starred'); modal('Starred', list.length ? list.map(m => btn(`${m.senderName}: ${m.encrypted ? 'Encrypted message' : m.body || m.file?.name}`, () => { document.querySelector('.backdrop').remove(); openConv(m.conv); }, 'row-btn')) : empty('Nothing starred yet')); }))),
-    h('h3', null, 'Online now'), h('div.row.wrap', null, online.length ? online.map(u => btn(u.name, () => userCard(u.id), 'chip')) : empty('None of your chat contacts are online')),
-    h('h3', null, 'Recent conversations'), S.convs.slice(0, 5).map(c => btn(`${c.name}${c.unread ? ` (${c.unread})` : ''}`, () => go('chats', c.id), 'row-btn')),
-    h('h3', null, 'Your servers'), h('div.row.wrap', null, S.servers.map(s => btn(s.name, () => go('server', s.id), 'chip'))));
+  const [starred, details] = await Promise.all([api('starred').catch(() => []), Promise.all(S.servers.slice(0, 6).map(v => api('servers/' + v.id).catch(() => null)))]);
+  const preview = c => !c.last ? 'No messages yet' : c.last.deleted ? 'Message deleted' : c.last.encrypted ? 'Encrypted message' : c.last.body || 'Attachment';
+  const line = m => m.encrypted ? 'Encrypted message' : m.body || m.file?.name || '';
+  const showStarred = () => modal('Starred', starred.length ? starred.map(m => btn(`${m.senderName}: ${line(m)}`, () => { document.querySelector('.backdrop').remove(); openConv(m.conv); }, 'row-btn')) : empty('Nothing starred yet'));
+  const head = (title, label, fn) => h('header.head', null, h('h3', null, title), label && btn(label, fn, 'link'));
+  const hour = new Date().getHours(), greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const side = h('aside.list.side.home-side', null,
+    h('header', null, h('h2', null, 'Online contacts'), h('em.badge.soft', null, `${online.length} online`)),
+    h('div.items', null, online.length ? online.map(u => h('button.item', { type: 'button', onclick: () => userCard(u.id) }, avatar(u.name, u.avatar, true), h('span.grow', null, h('b', null, u.name), h('small', null, 'Online')))) : empty('None of your chat contacts are online')),
+    h('h4', null, 'Quick actions'),
+    h('div.quick', null, btn('New chat', () => go('contacts')), btn('New group', newGroup), btn('Start call', () => go('chats')), btn('Add friend', () => go('contacts')), btn('New server', () => go('servers')), btn('Ask Cloud AI', () => go('ai'))));
+  const board = h('section.page.board', null,
+    h('div.board-top', null, h('div', null, h('h1', null, `${greet}, ${S.me.name.split(' ')[0]}`), h('p.muted', null, S.me.status || 'One Cloud. Every Connection.')), search),
+    h('datalist', { id: 'history' }, hist.map(q => h('option', { value: q }))), found,
+    h('div.cards', null,
+      h('div.panel', null, head('⭐ Starred messages', 'View all', showStarred),
+        starred.length ? starred.slice(0, 2).map(m => h('button.tile', { type: 'button', onclick: () => openConv(m.conv) }, h('span.tile-top', null, h('b', null, m.senderName), h('small', null, when(m.at))), h('span', null, line(m).slice(0, 110)))) : empty('Nothing starred yet')),
+      h('div.panel', null, head('Recent chats', 'Open chats', () => go('chats')),
+        S.convs.length ? S.convs.slice(0, 4).map(c => h('button.item', { type: 'button', onclick: () => go('chats', c.id) }, avatar(c.name, c.avatar), h('span.grow', null, h('b', null, c.name), h('small', null, preview(c))),
+          h('span.meta', null, c.last && h('small', null, when(c.last.at)), c.unread > 0 && h('em.badge', null, c.unread)))) : empty('No chats yet'))),
+    h('div.panel', null, head('Your servers', 'Manage servers', () => go('servers')),
+      S.servers.length ? h('div.tiles', null, S.servers.map((v, n) => h('button.tile.server', { type: 'button', onclick: () => go('server', v.id) }, avatar(v.name, v.icon),
+        h('span', null, h('b', null, v.name), details[n] && h('small', null, `${details[n].members.length} members · ${details[n].channels.length} channels`))))) : empty('You have not joined a server yet')));
+  return [side, board];
 }
 const openChannel = async (server, channel) => { S.channel = channel; await go('server', server); };
 async function openConv(id) {
@@ -204,34 +232,56 @@ async function follow(link) {
   if (kind) go(kind);
 }
 async function logout() { await post('logout').catch(() => {}); S.me = null; S.ws?.close(); welcome(); }
+const sideMenu = (title, entries) => h('aside.list.side', null, h('h2', null, title),
+  entries.map(([label, fn]) => btn(label, fn, 'row-btn ghost')));
+const jump = id => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+async function profile() {
+  const u = S.me;
+  const update = async body => { S.me = await patch('me', body); await paint(); };
+  let phone = u.phone || '';
+  return [sideMenu('My profile', [['Profile', jump('p-profile')], ['Phone number', jump('p-phone')], ['Settings', () => go('settings')]]),
+    page('My profile',
+    h('div.panel.hero-card', { id: 'p-profile' }, avatar(u.name, u.avatar, true), h('div.grow', null, h('h2', null, u.name), h('small', null, `@${u.username} · ${u.email}`), h('p', null, u.status), h('p.muted', null, u.bio), h('small', null, 'Joined ' + new Date(u.created).toLocaleDateString()))),
+    h('div.panel', { id: 'p-edit' },
+    h('h3', null, 'Edit profile'),
+    field('Profile picture', 'pic', 'file', { accept: 'image/*', onchange: act(async e => update({ avatar: (await upload(e.target.files[0], true)).id }), 'Picture updated') }),
+    form(async v => { await update(v); toast('Saved'); }, field('Full name', 'name', 'text', { value: u.name }), field('Bio', 'bio', 'text', { value: u.bio }), field('Status', 'status', 'text', { value: u.status }), h('button.primary', null, 'Save profile'))),
+    h('div.panel', { id: 'p-phone' },
+    h('h3', null, 'Phone number'), h('p', null, u.phoneVerified ? `${u.phone} ✓ verified` : `${u.phone || 'No number'} · not verified`),
+    h('small.muted', null, 'A web browser cannot read or control your SIM. Numbers are linked by sending a one-time SMS code.'),
+    form(async v => { phone = v.phone; await post('phone/start', v); toast('Code sent'); }, field('Phone with country code', 'phone', 'tel', { value: phone, required: true }), h('button', null, 'Send code')),
+    form(async v => { await post('phone/verify', { phone, code: v.code }); S.me = await api('me'); await paint(); toast('Number verified'); }, field('SMS code', 'code', 'text', { required: true, inputMode: 'numeric' }), h('button', null, 'Verify number'))))];
+}
 async function settings() {
   const u = S.me, [devices, { blocked }] = await Promise.all([api('me/devices'), api('contacts')]);
   const update = async body => { S.me = await patch('me', body); await paint(); };
   const toggle = (label, key) => check(label, key, u[key], { onchange: act(async e => { if (key === 'e2ee' && e.target.checked && !await e2ee.hasKey()) await e2ee.createKey(); await update({ [key]: e.target.checked }); }, 'Saved') });
-  let phone = u.phone || '';
-  return page('Settings',
-    h('h3', null, 'Profile'), h('div.row', null, avatar(u.name, u.avatar), h('span', null, '@' + u.username, h('br'), h('small', null, `${u.email} · joined ${new Date(u.created).toLocaleDateString()}`))),
-    field('Profile picture', 'pic', 'file', { accept: 'image/*', onchange: act(async e => update({ avatar: (await upload(e.target.files[0], true)).id }), 'Picture updated') }),
-    form(async v => { await update(v); toast('Saved'); }, field('Full name', 'name', 'text', { value: u.name }), field('Bio', 'bio', 'text', { value: u.bio }), field('Status', 'status', 'text', { value: u.status }), h('button.primary', null, 'Save profile')),
-    h('h3', null, 'Phone number'), h('p', null, u.phoneVerified ? `${u.phone} ✓ verified` : `${u.phone || 'No number'} · not verified`),
-    h('small.muted', null, 'A web browser cannot read or control your SIM. Numbers are linked by sending a one-time SMS code.'),
-    form(async v => { phone = v.phone; await post('phone/start', v); toast('Code sent'); }, field('Phone with country code', 'phone', 'tel', { value: phone, required: true }), h('button', null, 'Send code')),
-    form(async v => { await post('phone/verify', { phone, code: v.code }); S.me = await api('me'); await paint(); toast('Number verified'); }, field('SMS code', 'code', 'text', { required: true, inputMode: 'numeric' }), h('button', null, 'Verify number')),
+  return [sideMenu('Settings', [['My profile', () => go('profile')], ['Privacy & encryption', jump('s-privacy')], ['AI', jump('s-ai')], ['Light / dark mode', jump('s-look')], ['Blocked users', jump('s-blocked')], ['Devices', jump('s-devices')], ['Security', jump('s-security')], ['Data & account', jump('s-data')]]),
+    page('Account & Preferences',
+    h('div.panel.hero-card', null, avatar(u.name, u.avatar), h('div.grow', null, h('h3', null, u.name), h('small', null, `@${u.username} · ${u.email}`)), btn('Edit profile', () => go('profile'))),
+    h('div.panel', { id: 's-privacy' },
     h('h3', null, 'Privacy'),
     h('label.field', null, h('span', null, 'Who can see and find my phone number'), h('select', { onchange: act(e => update({ phoneVisibility: e.target.value }), 'Saved') }, ['everyone', 'contacts', 'nobody'].map(v => h('option', { selected: v === u.phoneVisibility }, v)))),
     toggle('Show when I am online and last seen', 'showPresence'), toggle('Send read receipts', 'receipts'),
     h('h3', null, 'Encryption'), toggle('Encrypt new one-to-one chats (experimental)', 'e2ee'),
-    btn('Create a new key on this device', act(async () => { if (confirm('Messages encrypted with your old key become unreadable. Continue?')) await e2ee.createKey(); }, 'Done')),
+    btn('Create a new key on this device', act(async () => { if (confirm('Messages encrypted with your old key become unreadable. Continue?')) await e2ee.createKey(); }, 'Done'))),
+    h('div.panel', { id: 's-ai' },
     h('h3', null, 'AI'), toggle('AI Personalization: let me pick messages to share', 'aiPersonalize'),
-    form(async v => { await update(v); toast('Saved'); }, field('AI memory: facts you want Cloud AI to remember (leave empty for none)', 'aiMemory', 'textarea', { value: u.aiMemory }), h('button', null, 'Save memory')),
+    form(async v => { await update(v); toast('Saved'); }, field('AI memory: facts you want Cloud AI to remember (leave empty for none)', 'aiMemory', 'textarea', { value: u.aiMemory }), h('button', null, 'Save memory'))),
+    h('div.panel', { id: 's-look' },
     h('h3', null, 'Appearance and notifications'), btn(theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode', () => { setTheme(theme() === 'dark' ? 'light' : 'dark'); paint(); }),
-    h('p.muted', null, 'Mute individual chats and channels from their ⋯ menu.'),
-    h('h3', null, 'Blocked users'), blocked.length ? blocked.map(b => h('div.row', null, h('span.grow', null, b.name), btn('Unblock', act(async () => { await del('block/' + b.id); await paint(); })))) : empty('No one is blocked'),
-    h('h3', null, 'Connected devices'), devices.map(d => h('div.row.line', null, h('span.grow', null, h('small', null, (d.current ? 'This device · ' : '') + d.agent.slice(0, 80))), !d.current && btn('Sign out', act(async () => { await del('me/devices/' + d.id); await paint(); })))),
-    h('h3', null, 'Security'), form(async (v, el) => { await post('me/password', v); el.reset(); toast('Password changed; other devices signed out'); }, u.hasPassword && field('Current password', 'current', 'password'), field('New password', 'password', 'password', { minLength: 10, required: true }), h('button', null, 'Change password')),
+    h('p.muted', null, 'Mute individual chats and channels from their ⋯ menu.')),
+    h('div.cards', null,
+    h('div.panel', { id: 's-blocked' },
+    h('h3', null, 'Blocked users'), blocked.length ? blocked.map(b => h('div.row', null, h('span.grow', null, b.name), btn('Unblock', act(async () => { await del('block/' + b.id); await paint(); })))) : empty('No one is blocked')),
+    h('div.panel', { id: 's-devices' },
+    h('h3', null, 'Connected devices'), devices.map(d => h('div.row.line', null, h('span.grow', null, h('small', null, (d.current ? 'This device · ' : '') + d.agent.slice(0, 80))), !d.current && btn('Sign out', act(async () => { await del('me/devices/' + d.id); await paint(); })))))),
+    h('div.panel', { id: 's-security' },
+    h('h3', null, 'Security'), form(async (v, el) => { await post('me/password', v); el.reset(); toast('Password changed; other devices signed out'); }, u.hasPassword && field('Current password', 'current', 'password'), field('New password', 'password', 'password', { minLength: 10, required: true }), h('button', null, 'Change password'))),
+    h('div.panel', { id: 's-data' },
     h('h3', null, 'Your data'), btn('Export my data', act(async () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(await api('me/export'), null, 2)], { type: 'application/json' })), download: 'connective-cloud-export.json' }); a.click(); })),
     btn('Delete account', () => { modal('Delete account', h('p', null, 'This permanently removes your account, messages, files and any servers you own.'), form(async v => { await api('me', { method: 'DELETE', body: v }); location.reload(); }, field(u.hasPassword ? 'Your password' : `Type your username (${u.username})`, 'password', u.hasPassword ? 'password' : 'text', { required: true }), h('button.danger', null, 'Delete forever'))); }, 'danger'),
-    btn('Log out', logout));
+    btn('Log out', logout)))];
 }
 
 // ---------- live updates ----------
@@ -251,8 +301,8 @@ function changed(conv) {
   }, 120);
 }
 function updateBadges() {
-  const set = (i, n) => { const b = document.querySelectorAll('nav>button')[i]; if (!b) return; b.querySelector('em')?.remove(); if (n) b.append(h('em.badge', null, n)); };
-  set(2, S.convs.reduce((n, c) => n + c.unread, 0)); set(7, S.notes.filter(n => !n.seen).length);
+  const set = (i, n) => { const b = document.querySelector(`nav>button[data-view="${i}"]`); if (!b) return; b.querySelector('em')?.remove(); if (n) b.append(h('em.badge', null, n)); };
+  set('chats', S.convs.reduce((n, c) => n + c.unread, 0)); set('notifications', S.notes.filter(n => !n.seen).length);
 }
 function connect() {
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);

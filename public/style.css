@@ -81,3 +81,44 @@ figcaption{position:absolute;left:10px;bottom:8px;background:#0008;border-radius
   .back{display:inline-block}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- redesign: icon sidebar, home board, profile and settings ---- */
+body{background:radial-gradient(900px 600px at 100% 30%,#6b3fa033,transparent),radial-gradient(900px 600px at 40% 110%,#4cc3ff1f,transparent),radial-gradient(1200px 600px at 80% -10%,#2f6bff33,transparent),var(--bg)}
+nav{width:72px;align-items:center}
+nav .brand{width:38px;height:38px;margin:4px auto 12px;flex:none}
+nav button{min-width:44px;min-height:44px;justify-content:center;border-radius:14px}
+nav button small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+nav button.active{background:linear-gradient(135deg,var(--blue),#4cc3ff);color:#fff}
+nav .me{margin-top:auto;background:none}
+.ico{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side{width:270px;gap:6px;overflow:auto}
+.side .items{flex:0 1 auto}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:6px}.quick button{font-size:.8rem;padding:8px 6px}
+.badge.soft{background:#2f6bff33;color:var(--sky);margin:0}
+.page.board{padding:22px}
+.board-top{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.board-top h1{margin:0}.board-top p{margin:0}.board-top form{flex:1;max-width:520px;min-width:240px}
+.board-top select{width:auto}
+.panel{background:#ffffff0a;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:12px 0;min-width:0}
+:root[data-theme=light] .panel{background:var(--panel)}
+.panel h3{margin:0 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin:12px 0}.cards>.panel{margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button.link{background:none;border:0;color:var(--sky);font-size:.8rem;padding:2px 4px}
+.tile{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:14px;overflow-wrap:anywhere}
+.tile-top{display:flex;justify-content:space-between;gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px}
+.tile.server{display:flex;gap:10px;align-items:center;margin:0}.tile.server b,.tile.server small{display:block}
+.hero-card{display:flex;gap:14px;align-items:center}.hero-card h2,.hero-card h3{margin:0}
+.hero-card .avatar{width:58px;height:58px;font-size:1.3rem}
+@media(max-width:760px){
+  nav{width:auto}nav .brand{display:none}
+  nav button small{position:static;width:auto;height:auto;clip-path:none}
+  main.view-home,main.view-profile,main.view-settings{flex-direction:column;overflow:auto}
+  main.view-home>*,main.view-profile>*,main.view-settings>*{flex:none}
+  main.view-home .page{order:-1;overflow:visible}
+  main.view-profile .page,main.view-settings .page{overflow:visible}
+  .side{width:100%;overflow:visible}
+  main.view-profile .side,main.view-settings .side{flex-direction:row;flex-wrap:wrap}
+  .side.list h2{width:100%}.side .row-btn{width:auto}
+}
