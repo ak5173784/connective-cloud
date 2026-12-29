@@ -104,7 +104,8 @@ export function access(uid, convId) {
   if (conv.type === 'channel') {
     const sa = serverAccess(uid, conv.server_id);
     const allowed = conv.private_roles ? JSON.parse(conv.private_roles) : null;
-    if (allowed && !sa.can('manage_channels') && !allowed.includes(sa.roleId)) fail(404, 'Channel not found');
+    if (allowed && !sa.can('manage_channels') && !allowed.includes(sa.roleId)
+      && !get('SELECT 1 FROM tickets WHERE conv_id=? AND user_id=? AND closed=0', convId, uid)) fail(404, 'Channel not found');
     const restricted = ['announcement', 'rules'].includes(conv.kind);
     return { conv, sa, post: sa.can('send') && (!restricted || sa.can('announce')), manage: sa.can('manage_channels') };
   }

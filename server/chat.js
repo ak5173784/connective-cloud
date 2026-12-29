@@ -1,3 +1,4 @@
+import { checkWords } from './apps.js';
 import { createWriteStream, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { get, all, run, UPLOAD_DIR } from './db.js';
@@ -29,9 +30,9 @@ function convView(uid, c) {
 export function messageView(uid, m) {
   const file = m.file_id && get('SELECT id,name,mime,size FROM files WHERE id=?', m.file_id);
   const u = get('SELECT name,avatar FROM users WHERE id=?', m.sender);
-  const reply = m.reply_to && get('SELECT m.body,m.encrypted,u.name FROM messages m JOIN users u ON u.id=m.sender WHERE m.id=? AND m.deleted=0', m.reply_to);
-  return { id: m.id, conv: m.conv_id, sender: m.sender, senderName: m.ai ? 'Cloud AI' : u.name, avatar: m.ai ? null : u.avatar, body: m.body, file,
-    reply: reply || null, replyTo: m.reply_to, forwarded: !!m.forwarded, encrypted: !!m.encrypted, ai: !!m.ai, pinned: !!m.pinned,
+  const reply = m.reply_to && get('SELECT m.body,m.encrypted,COALESCE(m.bot,u.name) name FROM messages m JOIN users u ON u.id=m.sender WHERE m.id=? AND m.deleted=0', m.reply_to);
+  return { id: m.id, conv: m.conv_id, sender: m.sender, senderName: m.bot || (m.ai ? 'Cloud AI' : u.name), avatar: m.ai || m.bot ? null : u.avatar, body: m.body, file,
+    reply: reply || null, replyTo: m.reply_to, forwarded: !!m.forwarded, encrypted: !!m.encrypted, ai: !!m.ai || !!m.bot, pinned: !!m.pinned,
     edited: !!m.edited, deleted: !!m.deleted, at: m.at, scheduled: m.published ? null : m.publish_at,
     reactions: all('SELECT emoji, COUNT(*) n, MAX(user_id=?) mine FROM reactions WHERE message_id=? GROUP BY emoji', uid, m.id),
     starred: !!get('SELECT 1 FROM stars WHERE user_id=? AND message_id=?', uid, m.id) };
@@ -218,7 +219,7 @@ export default function chat(route) {
     return { messages: rows.map(m => messageView(uid, m)), more: rows.length === 60,
       pinned: all('SELECT * FROM messages WHERE conv_id=? AND pinned=1 AND deleted=0 AND published=1', a.conv.id).map(m => messageView(uid, m)),
       post: a.post, manage: a.manage,
-      channel: a.conv.type === 'channel' ? { id: a.conv.id, name: a.conv.name, kind: a.conv.kind, description: a.conv.description,
+      channel: a.conv.type === 'channel' ? { ticket: !!get('SELECT 1 FROM tickets WHERE conv_id=? AND closed=0', a.conv.id), id: a.conv.id, name: a.conv.name, kind: a.conv.kind, description: a.conv.description,
         readBy: a.conv.kind === 'announcement' && a.sa.can('announce') ? all('SELECT user_id, last_read FROM members WHERE conv_id=?', a.conv.id) : null,
         muted: !!get('SELECT muted FROM members WHERE conv_id=? AND user_id=?', a.conv.id, uid)?.muted } : null };
   });
@@ -231,6 +232,7 @@ export default function chat(route) {
     if (!c.encrypted && b.encrypted) fail(400, 'This chat is not encrypted');
     const file = b.fileId ? get('SELECT id FROM files WHERE id=? AND owner=? AND public=0', b.fileId, ctx.user.id) || fail(400, 'Bad attachment') : null;
     if (!body && !file) fail(400, 'Message is empty');
+    checkWords(ctx.user.id, c, body);
     const reply = b.replyTo ? get('SELECT id FROM messages WHERE id=? AND conv_id=?', b.replyTo, c.id)?.id : null;
     let at = now(), publishAt = null;
     if (b.publishAt) {
@@ -253,7 +255,8 @@ export default function chat(route) {
   };
   route('PATCH /api/messages/:id', {}, ctx => {
     const { m, a } = own(ctx);
-    if (m.sender !== ctx.user.id || m.ai || !a.post) fail(403, 'You cannot edit this message');
+    if (m.sender !== ctx.user.id || m.ai || m.bot || !a.post) fail(403, 'You cannot edit this message');
+    checkWords(ctx.user.id, a.conv, String(ctx.body.body || ''));
     run('UPDATE messages SET body=?, edited=? WHERE id=?', str(ctx.body.body, 'Message', m.encrypted ? 12000 : 4000), now(), m.id); changed(m.conv_id); return { ok: true };
   });
   route('DELETE /api/messages/:id', {}, ctx => {
@@ -282,6 +285,7 @@ export default function chat(route) {
     const { m } = own(ctx), target = access(ctx.user.id, +ctx.body.conv);
     if (m.encrypted || target.conv.encrypted) fail(400, 'Messages cannot be forwarded to or from encrypted chats');
     if (!target.post) fail(403, 'You cannot post there');
+    checkWords(ctx.user.id, target.conv, m.body);
     limit('msg:' + ctx.user.id, 40, 10e3);
     const id = run('INSERT INTO messages(conv_id,sender,body,file_id,forwarded,at) VALUES(?,?,?,?,1,?)', target.conv.id, ctx.user.id, m.body, m.file_id, now()).lastInsertRowid;
     announce(get('SELECT * FROM messages WHERE id=?', id)); return { ok: true };
@@ -289,7 +293,7 @@ export default function chat(route) {
   route('POST /api/messages/:id/donate', {}, ctx => {
     const { m } = own(ctx);
     if (!ctx.user.ai_personalize) fail(403, 'Turn on AI Personalization first');
-    if (m.sender !== ctx.user.id || m.encrypted || m.ai || !m.body) fail(400, 'Only your own unencrypted text can be shared');
+    if (m.sender !== ctx.user.id || m.encrypted || m.ai || m.bot || !m.body) fail(400, 'Only your own unencrypted text can be shared');
     run('INSERT OR REPLACE INTO donations VALUES(?,?,?,?)', ctx.user.id, m.id, m.body, now()); return { ok: true };
   });
   route('POST /api/convs/:id/read', {}, ctx => {

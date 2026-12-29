@@ -109,6 +109,7 @@ button.link{background:none;border:0;color:var(--sky);font-size:.8rem;padding:2p
 .tile-top{display:flex;justify-content:space-between;gap:8px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px}
 .tile.server{display:flex;gap:10px;align-items:center;margin:0}.tile.server b,.tile.server small{display:block}
+.server-foot{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
 .hero-card{display:flex;gap:14px;align-items:center}.hero-card h2,.hero-card h3{margin:0}
 .hero-card .avatar{width:58px;height:58px;font-size:1.3rem}
 @media(max-width:760px){

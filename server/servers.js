@@ -1,6 +1,7 @@
 import { get, all, run } from './db.js';
 import { token, fail, str, limit, push, notify, access, serverAccess, PERMS, sockets } from './core.js';
 import { publicUser } from './chat.js';
+import { welcome, installed } from './apps.js';
 
 export const KINDS = ['general', 'text', 'voice', 'video', 'announcement', 'rules', 'events', 'media', 'documents', 'ai', 'discussion'];
 const members = sid => all('SELECT user_id id FROM server_members WHERE server_id=?', sid).map(r => r.id);
@@ -10,8 +11,9 @@ const slug = v => str(v, 'Channel name', 40).toLowerCase().replace(/\s+/g, '-');
 function join(uid, sid) {
   if (get('SELECT 1 FROM bans WHERE server_id=? AND user_id=?', sid, uid)) fail(403, 'You are banned from this server');
   const role = get("SELECT id FROM roles WHERE server_id=? AND name='Member'", sid);
-  run('INSERT OR IGNORE INTO server_members VALUES(?,?,?)', sid, uid, role?.id ?? null);
+  const added = run('INSERT OR IGNORE INTO server_members VALUES(?,?,?)', sid, uid, role?.id ?? null).changes;
   refresh(sid);
+  if (added) welcome(uid, sid);
 }
 function icon(uid, id) { return id && get('SELECT id FROM files WHERE id=? AND owner=? AND public=1', id, uid)?.id || null; }
 
@@ -43,7 +45,7 @@ export default function servers(route) {
       .map(c => ({ id: c.id, name: c.name, kind: c.kind, category: c.category, description: c.description, privateRoles: c.private_roles ? JSON.parse(c.private_roles) : null,
         unread: get('SELECT COUNT(*) n FROM messages WHERE conv_id=? AND published=1 AND deleted=0 AND sender<>? AND id>COALESCE((SELECT last_read FROM members WHERE conv_id=? AND user_id=?),0)', c.id, uid, c.id, uid).n }));
     return { id: sid, name: sa.server.name, icon: sa.server.icon, description: sa.server.description, public: !!sa.server.public, owner: sa.server.owner,
-      invite: sa.server.invite, perms: sa.perms, isOwner: sa.owner, channels,
+      invite: sa.server.invite, perms: sa.perms, isOwner: sa.owner, channels, apps: installed(sid),
       roles: all('SELECT * FROM roles WHERE server_id=? ORDER BY rank DESC', sid).map(r => ({ ...r, perms: JSON.parse(r.perms) })),
       members: all('SELECT user_id,role_id FROM server_members WHERE server_id=?', sid).map(m => ({ ...publicUser(uid, get('SELECT * FROM users WHERE id=?', m.user_id)), roleId: m.role_id })),
       bans: sa.can('manage_members') ? all('SELECT u.id,u.username FROM bans b JOIN users u ON u.id=b.user_id WHERE server_id=?', sid) : [] };

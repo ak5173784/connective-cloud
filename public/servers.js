@@ -33,12 +33,15 @@ export async function serverView(id) {
     await go('server', id);
   };
   const categories = [...new Set(s.channels.map(c => c.category))];
-  const list = h('aside.list', null, h('header', null, btn('‹', () => go('servers'), 'ghost'), h('h2', null, s.name), btn('⚙', () => manage(s), 'ghost')),
+  const list = h('aside.list', null, h('header', null, btn('‹', () => go('servers'), 'ghost'), h('h2', null, s.name),
+      (can('manage_channels') || can('manage_voice')) && h('button.ghost', { type: 'button', title: 'Create channel', onclick: () => channelForm(s) }, '+')),
+    s.apps.includes('tickets') && btn('🎫 Open a ticket', () => ticketForm(s), 'primary wide'),
     h('div.items', null, categories.map(cat => [h('h4', null, cat || 'Channels'), s.channels.filter(c => c.category === cat).map(c => h('div.row', { draggable: can('manage_channels'),
       ondragstart: () => dragged = c, ondragover: e => e.preventDefault(), ondrop: act(() => drop(c)) },
       h('button.item.slim', { class: c.id === S.open ? 'active' : '', onclick: () => { S.channel = c.id; go('server', id); } }, `${ICON[c.kind] || '#'} ${c.name}${c.privateRoles ? ' 🔒' : ''}`, c.unread > 0 && h('em.badge', null, c.unread)),
-      can('manage_channels') && btn('✎', () => channelForm(s, c), 'ghost')))])),
-    (can('manage_channels') || can('manage_voice')) && btn('+ Add channel', () => channelForm(s), 'ghost'));
+      can('manage_channels') && btn('✎', () => channelForm(s, c), 'ghost')))]),
+    (can('manage_channels') || can('manage_voice')) && btn('+ Create channel', () => channelForm(s), 'ghost')),
+    h('footer.server-foot', null, btn('⚙️ Server settings & apps', () => manage(s), 'wide')));
   return [list, open ? await chatPane(open.id) : h('section.pane.blank', null, empty('Choose a channel'))];
 }
 function channelForm(s, c) {
@@ -53,13 +56,36 @@ function channelForm(s, c) {
     roles.map(r => check(r.name, 'role', c?.privateRoles?.includes(r.id), { 'data-role': r.id })), h('button.primary', null, 'Save')),
     c && btn('Delete channel', act(async () => { if (!confirm('Delete this channel and its messages?')) return; await del('channels/' + c.id); close(); S.channel = null; await go('server', s.id); }), 'danger'));
 }
+function ticketForm(s) {
+  const close = modal('Open a ticket', h('p.muted', null, 'This creates a private channel for you and the server staff.'),
+    form(async v => { const r = await post(`servers/${s.id}/tickets`, v); close(); S.channel = r.id; await refresh(); await go('server', s.id); },
+      field('What do you need help with?', 'topic', 'textarea', { required: true }), h('button.primary', null, 'Create ticket')));
+}
+async function appsSection(s, again) {
+  const on = await api(`servers/${s.id}/apps`);
+  const open = s.channels.filter(c => !c.privateRoles);
+  const save = (app, body) => async () => { await api(`servers/${s.id}/apps/${app}`, { method: 'PUT', body }); await again(); };
+  const card = (app, title, text, ...fields) => h('div.panel', null, h('h3', null, title), h('p.muted', null, text),
+    form(async v => { await save(app, v)(); toast(title + ' saved'); }, ...fields, h('div.row.wrap', null,
+      h('button.primary', null, on[app] ? 'Save' : 'Add to server'),
+      on[app] && btn('Remove', act(async () => { await del(`servers/${s.id}/apps/${app}`); await again(); }, title + ' removed'), 'danger'))));
+  return [h('h3', null, 'Apps & bots'),
+    card('tickets', '🎫 Ticket Bot', 'Members open a private help channel that only they and channel managers can see.'),
+    card('welcome', '👋 Welcome Bot', 'Posts a message when someone joins. {user} becomes their name.',
+      select('Channel', 'channel', open.map(c => [c.id, c.name]), on.welcome?.channel),
+      field('Message', 'message', 'text', { required: true, value: on.welcome?.message || 'Welcome, {user}! 👋' })),
+    card('filter', '🛡️ AutoMod', 'Blocks messages with words you list. Server managers are exempt.',
+      field('Blocked words, separated by commas', 'words', 'text', { required: true, value: on.filter?.words.join(', ') || '' }))];
+}
 async function manage(s) {
   const can = p => s.perms.includes(p);
   const { contacts } = await api('contacts');
   const link = `${location.origin}/#join-server-${s.invite}`;
   const again = async () => { close(); await refresh(); await go('server', s.id); };
   const run = fn => act(async () => { await fn(); await again(); });
-  const close = modal(s.name, h('p', null, s.description),
+  const reopen = async () => { await again(); await manage(await api('servers/' + s.id)); };
+  const appCards = can('manage_server') ? await appsSection(s, reopen) : null;
+  const close = modal(s.name, h('p', null, s.description), appCards,
     h('p', null, 'Invite link: ', h('code', null, link)),
     can('manage_server') && btn('Reset invite link', run(() => post(`servers/${s.id}/invite`)), 'chip'),
     h('div.row.wrap', null, contacts.filter(c => c.relation === 'accepted' && !s.members.some(m => m.id === c.id)).map(c => btn('Invite ' + c.name, act(() => post(`servers/${s.id}/invite/${c.id}`), 'Invitation sent'), 'chip'))),

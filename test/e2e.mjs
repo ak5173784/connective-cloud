@@ -128,6 +128,30 @@ try {
   await nav(a, 'Servers'); await a.locator('.page .chip', { hasText: 'Cloud Studio' }).click(); await a.locator('.list button', { hasText: 'general' }).click();
   await say(a, 'welcome to the studio'); await shot(a, '5-server');
 
+  const okay = async (p, path, method = 'POST', body = {}) => { const r = await p.api(path, method, body); assert.equal(r.status, 200, `${method} ${path}: ${r.data.error}`); return r.data; };
+  // server apps: welcome bot, automod, tickets, create channel
+  await okay(a, `servers/${sid}/apps/welcome`, 'PUT', { channel: ch('general'), message: 'Hello {user}, glad you came' });
+  await okay(a, `servers/${sid}/apps/filter`, 'PUT', { words: 'badword' });
+  await okay(a, `servers/${sid}/apps/tickets`, 'PUT');
+  assert.equal((await b.api(`servers/${sid}/apps/filter`, 'DELETE')).status, 403);
+  assert.equal((await b.api(`convs/${ch('general')}/messages`, 'POST', { body: 'a BadWord here' })).status, 400);
+  await okay(b, `servers/${sid}/leave`); await okay(b, `servers/${sid}/join`);
+  assert.ok(JSON.stringify(await okay(b, `convs/${ch('general')}/messages`, 'GET', null)).includes('Hello Bilal, glad you came'));
+  ok('welcome bot and AutoMod');
+  await b.reload(); await b.locator('nav').waitFor(); await nav(b, 'Servers'); await b.locator('.page .chip', { hasText: 'Cloud Studio' }).click();
+  await b.getByRole('button', { name: 'Open a ticket' }).click(); await b.fill('[name=topic]', 'cannot upload'); await b.getByRole('button', { name: 'Create ticket' }).click();
+  await sees(b, 'Ticket opened by Bilal'); await shot(b, '8-ticket');
+  const ticket = (await okay(a, `servers/${sid}`, 'GET', null)).channels.find(c => c.name === 'ticket-bilal').id;
+  await okay(a, `convs/${ticket}/messages`, 'POST', { body: 'we are on it' }); await sees(b, 'we are on it');
+  b.once('dialog', d => d.accept()); await b.getByRole('button', { name: 'Close ticket' }).click(); await sleep(600);
+  assert.equal((await b.api(`convs/${ticket}/messages`)).status, 404);
+  assert.ok((await okay(a, `servers/${sid}`, 'GET', null)).channels.some(c => c.name === 'closed-bilal'));
+  ok('ticket bot: private channel, staff reply, close');
+  await a.reload(); await a.locator('nav').waitFor(); await nav(a, 'Servers'); await a.locator('.page .chip', { hasText: 'Cloud Studio' }).click();
+  await a.getByRole('button', { name: '+ Create channel' }).click(); await a.fill('.modal [name=name]', 'ideas'); await a.getByRole('button', { name: 'Save', exact: true }).click();
+  await a.locator('.list button', { hasText: 'ideas' }).waitFor(); ok('create channel from the server screen');
+  await a.getByRole('button', { name: /Server settings/ }).click(); await a.getByText('Apps & bots').waitFor(); await shot(a, '9-apps'); await a.locator('.modal header button').click();
+
   // AI, settings, export
   await nav(a, 'AI'); await a.getByText('The assistant is not set up yet.').waitFor();
   assert.equal((await a.api('ai', 'POST', { body: 'hi' })).status, 503); ok('AI shows setup state without a key (no fake replies)');
@@ -141,7 +165,6 @@ try {
 
   // secondary flows
   await a.api(`block/${bid}`, 'DELETE'); await a.api(`contacts/${bid}`, 'POST', {}); await b.api(`contacts/${aid}`, 'POST', {});
-  const okay = async (p, path, method = 'POST', body = {}) => { const r = await p.api(path, method, body); assert.equal(r.status, 200, `${method} ${path}: ${r.data.error}`); return r.data; };
   const group = (await okay(a, 'convs', 'GET', null)).find(c => c.id === gid);
   await okay(b, `groups/${gid}/members/${bid}`, 'DELETE', null); await okay(b, `join/group/${group.invite}`);
   await okay(a, `groups/${gid}`, 'PATCH', { description: 'd', adminsOnly: true });

@@ -92,6 +92,7 @@ function header(s) {
       h('span', null, h('b', null, (channel ? '# ' : c.encrypted ? '🔒 ' : '') + c.name), h('small', null, sub), s.typing)),
     voice ? btn('Join ' + channel.kind, () => startCall(c.id, c.name, channel.kind === 'video'), 'primary')
       : !channel && [btn('📞', () => startCall(c.id, c.name, false), 'ghost'), btn('🎥', () => startCall(c.id, c.name, true), 'ghost')],
+    channel?.ticket && btn('Close ticket', act(async () => { if (!confirm('Close this ticket?')) return; await post(`channels/${c.id}/close`); await refresh(); await go('server', S.server); }, 'Ticket closed'), 'chip'),
     btn('⋯', () => menu(s), 'ghost')].flat().filter(Boolean));
 }
 function banners(s) {

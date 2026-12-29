@@ -11,6 +11,7 @@ const { default: chat, publishDue } = await import('./chat.js');
 const { default: servers } = await import('./servers.js');
 const { default: ai } = await import('./ai.js');
 const { handleCall, leave } = await import('./calls.js');
+const { default: apps } = await import('./apps.js');
 const { acceptWebSocket } = await import('./ws.js');
 
 const routes = [];
@@ -20,7 +21,7 @@ const route = (spec, opts, handler) => {
   const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([\\w-]+)')) + '$');
   routes.push({ method, re, keys, opts, handler });
 };
-[auth, chat, servers, ai].forEach(m => m(route));
+[auth, chat, servers, ai, apps].forEach(m => m(route));
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };

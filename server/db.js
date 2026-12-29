@@ -49,6 +49,10 @@ CREATE TABLE call_parts(call_id INTEGER REFERENCES calls(id) ON DELETE CASCADE, 
 CREATE TABLE notifications(id INTEGER PRIMARY KEY, user_id INTEGER ${U}, type TEXT, text TEXT, link TEXT, seen INTEGER DEFAULT 0, at INTEGER);
 CREATE TABLE ai_chats(id INTEGER PRIMARY KEY, user_id INTEGER ${U}, title TEXT, at INTEGER);
 CREATE TABLE ai_messages(id INTEGER PRIMARY KEY, chat_id INTEGER REFERENCES ai_chats(id) ON DELETE CASCADE, role TEXT, body TEXT, at INTEGER);
+`, `
+CREATE TABLE server_apps(server_id INTEGER ${S}, app TEXT, config TEXT, PRIMARY KEY(server_id,app));
+CREATE TABLE tickets(conv_id INTEGER PRIMARY KEY ${C}, user_id INTEGER ${U}, closed INTEGER DEFAULT 0);
+ALTER TABLE messages ADD COLUMN bot TEXT;
 `];
 let v = db.prepare('PRAGMA user_version').get().user_version;
 for (; v < migrations.length; v++) db.exec(`BEGIN; ${migrations[v]}; PRAGMA user_version=${v + 1}; COMMIT;`);
